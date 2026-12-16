@@ -31,6 +31,7 @@ nav { display: flex; flex-wrap: wrap; gap: 4px; }
 nav a { color: var(--muted); text-decoration: none; font-weight: 650; padding: 8px 12px; border-radius: 8px; }
 nav a:hover, nav a[aria-current] { color: var(--purple-dark); background: var(--soft); }
 main { min-height: 70vh; padding: 36px 0 42px; }
+main:focus { outline: none; }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { line-height: 1.15; letter-spacing: -.035em; }
 h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
@@ -80,9 +81,26 @@ legend { font-weight: 750; margin-bottom: 7px; }
 input[type="radio"] { accent-color: var(--purple); flex-shrink: 0; margin-top: .36rem; }
 .topic-card { display: flex; flex-direction: column; min-height: 145px; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .note { display: grid; gap: 16px; max-width: 805px; }
-.note ul { margin: 0; padding-left: 1.25rem; }
-.note li + li { margin-top: 11px; }
-.example { border-left: 4px solid #77c4ad; background: #ecf8f3; padding: 13px 15px; border-radius: 0 8px 8px 0; }
+.chapter-page { background: white; border: 1px solid var(--line); border-radius: 22px; padding: clamp(17px, 4vw, 48px); }
+.chapter-page > .heading { max-width: 760px; }
+.chapter-page h1 { margin-bottom: 10px; text-wrap: balance; }
+.chapter-layout { display: grid; grid-template-columns: minmax(155px, 197px) minmax(0, 1fr); gap: clamp(20px, 4vw, 48px); padding-top: 25px; border-top: 1px solid var(--line); align-items: start; }
+.chapter-contents { display: block; position: sticky; top: 20px; font-size: .9rem; }
+.chapter-contents ul { list-style: none; margin: 7px 0 0; padding: 0; }
+.chapter-contents button { border: 0; padding: 6px 0; text-align: left; background: transparent; color: var(--purple-dark); }
+.chapter-contents button:hover { text-decoration: underline; }
+.chapter-prose { min-width: 0; max-width: 720px; font-size: 1rem; line-height: 1.8; }
+.chapter-prose h2 { margin: 34px 0 12px; scroll-margin-top: 24px; }
+.chapter-prose h2:first-child { margin-top: 2px; }
+.chapter-prose p + p { margin-top: 14px; }
+.display-formula { max-width: 100%; overflow-x: auto; margin: 6px 0; }
+.display-formula .katex-display { margin: 12px 0; }
+.display-formula .katex-display > .katex { width: max-content; min-width: 100%; padding-inline: 3px; }
+.chapter-figure { margin: 23px 0; }
+.chapter-figure a { display: block; border-radius: 12px; }
+.chapter-figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid var(--line); }
+.chapter-figure figcaption { margin-top: 7px; color: var(--muted); font-size: .9rem; }
+.chapter-actions { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 32px; }
 .quiz-wrap { max-width: 780px; margin-inline: auto; }
 .quiz { display: grid; gap: 18px; margin-top: 15px; }
 .quiz h1 { font-size: clamp(1.48rem, 4vw, 2rem); overflow-wrap: anywhere; }
@@ -90,6 +108,9 @@ input[type="radio"] { accent-color: var(--purple); flex-shrink: 0; margin-top: .
 .choices { display: grid; gap: 8px; }
 .choice:has(input:checked) { border-color: var(--purple); background: var(--soft); }
 .choice input { margin-top: 0; }
+.choice-content { min-width: 0; overflow-x: auto; flex: 1; padding-block: 3px; }
+.quiz h1, .feedback, .reviews summary, .reviews details { min-width: 0; overflow-x: auto; }
+.quiz .katex, .reviews .katex { font-size: 1.08em; }
 .choice.correct { color: var(--green); background: #e9f8f0; border-color: #5da787; }
 .choice.wrong { color: var(--bad); background: #fff0f2; border-color: #d38c99; }
 .feedback { padding: 13px 15px; border-radius: 10px; background: #e9f8f0; color: #164c3c; }
@@ -123,4 +144,8 @@ details div { margin-top: 10px; }
   .hero::after { background: linear-gradient(90deg, #201c43 7%, #201c43aa 49%, transparent 100%); }
   .stats { gap: 6px; }
   .stat { padding: 10px 8px; font-size: .85rem; }
+  .chapter-layout { grid-template-columns: minmax(0, 1fr); padding-top: 15px; }
+  .chapter-contents { position: static; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+  .chapter-prose .katex-display > .katex { text-align: left; }
+  .chapter-prose .katex { font-size: 1.08em; }
 }

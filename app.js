@@ -6,10 +6,29 @@ const subjects = [
 ];
 const activity = { theory: "Теория", practice: "Задачи" };
 const modes = { now: "Проверять по одному", end: "Проверять в конце" };
+const chapters = { ...mathChapters, ...linearChapters };
+const figures = {
+  shifts: [1010, 465, "Графики двух парабол с отмеченными вершинами (0, 0) и (2, −3).",
+    "Сдвиг графика на две единицы вправо и три вниз переводит вершину из $(0,0)$ в $(2,-3)$."],
+  jumps: [1010, 395, "График с выколотой точкой и график со скачком между двумя горизонтальными участками.",
+    "Слева предел существует и отличается от значения функции. Справа левый и правый пределы различны."],
+  tangent: [1010, 445, "Парабола, секущая между точками с абсциссами 1 и 3 и параллельная касательная при x равном 2.",
+    "Для $y=x^2$ на $[1,3]$ наклон секущей и наклон касательной при $x=2$ равны $4$."],
+  asymptotes: [1010, 465, "Две ветви рациональной функции по разные стороны вертикальной асимптоты, также показана наклонная асимптота.",
+    "При $x\\to1$ ветви уходят вдоль прямой $x=1$. На бесконечности они приближаются к $y=x+1$."],
+  area: [1010, 448, "Закрашенная область между прямой y равным x и параболой y равным x в квадрате от 0 до 1.",
+    "Высота вертикального сечения равна $x-x^2$. Её интеграл даёт площадь закрашенной области."],
+  roots: [1010, 455, "Три корня кубического уравнения на единичной окружности образуют равносторонний треугольник.",
+    "Корни $w^3=-1$ имеют модуль $1$ и углы $\\frac{\\pi}{3}$, $\\pi$ и $\\frac{5\\pi}{3}$."],
+  conics: [1080, 372, "Эллипс, гипербола и парабола на координатных осях. У каждой кривой отмечены фокусы.",
+    "У эллипса и гиперболы по два фокуса. У параболы один фокус и директриса, показанная пунктиром."],
+  surfaces: [1110, 680, "Схемы эллипсоида, однополостного и двуполостного гиперболоидов, конуса, эллиптического и гиперболического параболоидов.",
+    "Сравни сечения. У однополостного гиперболоида есть сечение на любой высоте, у двуполостного между двумя полостями остаётся промежуток. У конуса самая узкая часть стягивается в вершину."]
+};
 const questionBank = new Map();
 const allTopics = subjects.flatMap(subject => subject.raw.map(raw => {
-  const [id, title, reference, notes, example, theory, practice] = raw;
-  const topic = { id, subject, title, reference, notes, example };
+  const [id, title, reference, theory, practice] = raw;
+  const topic = { id, subject, title, reference };
   topic.questions = { theory, practice };
   for (const [kind, questions] of Object.entries(topic.questions)) {
     topic.questions[kind] = questions.map(([prompt, ...body], index) => {
@@ -163,6 +182,39 @@ function selectField(text, selected, options, onChange) {
 
 const subjectOptions = [["all", "Оба предмета"], ...subjects.map(subject => [subject.id, subject.title])];
 
+function articleBody(topic) {
+  const sections = [];
+  const body = [];
+  for (const paragraph of chapters[topic.id].trim().split(/\n\s*\n/)) {
+    if (paragraph.startsWith("## ")) {
+      const title = paragraph.slice(3);
+      const id = "part-" + (sections.length + 1);
+      sections.push({ title, id });
+      body.push(el("h2", { id, tabindex: "-1" }, title));
+    } else if (paragraph.startsWith("@figure ")) {
+      const name = paragraph.slice(8);
+      const [width, height, alt, caption] = figures[name];
+      const src = "figures/" + name + ".png";
+      body.push(el("figure", { class: "chapter-figure" },
+        el("a", { href: src, target: "_blank", rel: "noopener", "aria-label": "Увеличить рисунок. " + alt },
+          el("img", { src, width, height, alt, loading: "lazy", decoding: "async" })),
+        el("figcaption", {}, caption)));
+    } else if (paragraph.startsWith("$$")) {
+      body.push(el("div", { class: "display-formula" }, paragraph));
+    } else {
+      body.push(el("p", {}, paragraph));
+    }
+  }
+  const contents = el("nav", { class: "chapter-contents", "aria-label": "Содержание главы" },
+    el("strong", {}, "В этой главе"), el("ul", {}, ...sections.map(({ title, id }) =>
+      el("li", {}, el("button", { type: "button", onclick: () => {
+        const target = document.getElementById(id);
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      } }, title)))));
+  return el("div", { class: "chapter-layout" }, contents, el("article", { class: "chapter-prose" }, ...body));
+}
+
 function notesView(subjectId, topicId) {
   const topic = topicBank.get(topicId);
   if (topic) {
@@ -175,13 +227,13 @@ function notesView(subjectId, topicId) {
       event.currentTarget.textContent = "✓ Прочитано";
       event.currentTarget.disabled = true;
     }, "", { disabled: hasRead });
-    return [el("div", { class: "heading" }, link("← К темам", "#notes/" + topic.subject.id)),
-      heading(topic.title, topic.reference),
-      el("article", { class: "panel note" },
-        el("ul", {}, ...topic.notes.map(note => el("li", {}, note))),
-        el("div", { class: "example" }, el("strong", {}, "Пример"), el("p", {}, topic.example)),
-        row(link("Проверить теорию", "#train/" + topic.subject.id + "/" + topic.id + "/theory", "primary"),
-          link("Решить задачи", "#train/" + topic.subject.id + "/" + topic.id + "/practice"), mark))];
+    return [el("section", { class: "chapter-page" },
+      el("div", { class: "heading" }, link("← К темам", "#notes/" + topic.subject.id)),
+      heading(topic.title, topic.subject.short + " · " + topic.reference),
+      articleBody(topic),
+      el("div", { class: "row chapter-actions" },
+        link("Проверить теорию", "#train/" + topic.subject.id + "/" + topic.id + "/theory", "primary"),
+        link("Решить задачи", "#train/" + topic.subject.id + "/" + topic.id + "/practice"), mark))];
   }
   const subject = subjects.some(entry => entry.id === subjectId) ? subjectId : "all";
   const cards = topicList(subject).map(entry =>
@@ -190,7 +242,7 @@ function notesView(subjectId, topicId) {
       el("h3", {}, entry.title),
       row(link("Читать", "#notes/" + entry.subject.id + "/" + entry.id),
         state.read.includes(entry.id) ? el("span", { class: "pill mint" }, "Прочитано") : null)));
-  return [heading("Конспекты", "Определения, формулы и примеры по экзаменационным темам."),
+  return [heading("Конспекты", "Главы по экзаменационным темам с доказательствами, рисунками и разобранными примерами."),
     el("div", { class: "row heading" }, selectField("Предмет", subject, subjectOptions, value => { location.hash = "#notes/" + value; })),
     el("div", { class: "grid topics" }, ...cards)];
 }
@@ -331,7 +383,7 @@ function quizView() {
             if (last) action.disabled = currentCount < total;
             if (remaining) remaining.hidden = currentCount === total;
           }
-        } }), question.answers[index]);
+        } }), el("span", { class: "choice-content" }, question.answers[index]));
   });
   const meter = progressBar(count, total, "Прогресс текущего теста");
   const label = el("span", { class: "meta", "aria-live": "polite" }, count + " из " + total + (attempt.mode === "now" ? " проверено" : " отвечено"));
@@ -436,6 +488,17 @@ function render(focusId) {
     else anchor.removeAttribute("aria-current");
   });
   main.replaceChildren(...view(a, b, c).filter(Boolean));
+  if (typeof renderMathInElement === "function") {
+    renderMathInElement(main, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$", right: "$", display: false }
+      ],
+      output: "htmlAndMathml",
+      throwOnError: false,
+      strict: "ignore"
+    });
+  }
   if (focusId) document.getElementById(focusId)?.focus();
 }
 
