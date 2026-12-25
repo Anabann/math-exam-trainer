@@ -91,7 +91,7 @@ const linearCourse = legacyTopics.filter(topic => topic.subject.id === "linear")
 const main = document.querySelector("main");
 const storageStatus = document.querySelector("#storage-status");
 const storageKey = "vector.math-exam-trainer.v1";
-let state = { history: [], active: null, read: [], mode: "now" };
+let state = { history: [], active: null, read: [], mode: "now", studyDone: [] };
 
 try {
   const saved = localStorage.getItem(storageKey);
@@ -162,19 +162,20 @@ function home() {
     el("div", { class: "hero-body" },
       el("p", { class: "eyebrow" }, "Первый семестр"),
       el("h1", {}, "Математический ", el("em", {}, "анализ")),
-      el("p", { class: "hero-summary" }, "От функций и пределов до интегралов и их приложений. Теория по вашим конспектам и задачи с разбором."),
+      el("p", { class: "hero-summary" }, "Теория в порядке PDF, исходные упражнения с пошаговыми решениями и вопросы для устной подготовки."),
       row(link(read > 0 && next ? "Продолжить курс →" : next ? "Открыть первую главу →" : "К конспектам →", nextLink, "primary"),
-        link(state.active ? "Продолжить тест" : "Решать задачи", state.active ? "#quiz" : "#train/mat/all/practice"))),
+        link(state.active ? "Продолжить тест" : "Задачи из PDF", state.active ? "#quiz" : "#study/all/source"))),
     el("figure", { class: "hero-art" }, plot,
       el("figcaption", {}, el("span", {}, "Площадь под графиком"), el("span", {}, String.raw`$\int_0^1 x^2\,dx=\frac13$`))),
     el("div", { class: "hero-stats" },
       el("span", {}, el("strong", {}, String(course.length)), " глав семестра"),
-      el("span", {}, el("strong", {}, String(practiceCount)), " задач с разбором"),
+      el("span", {}, el("strong", {}, String(practiceCount + studyCount("source"))), " задач с разбором"),
       el("span", {}, el("strong", {}, read + "/" + course.length), " прочитано")));
   return [hero,
     el("section", { class: "section course-section" },
       el("div", { class: "heading row spread" }, el("h2", {}, "Программа семестра"),
-        link("Экзаменационные задачи →", "#train/mat/all/practice/exam", "exam-link")),
+        row(link("Устные вопросы", "#study/all/recall"),
+          link("Экзаменационный тест", "#train/mat/all/practice/exam", "exam-link"))),
       ...courseGroups.map(group => curriculumGroup(group, solved))),
     el("aside", { class: "other-subject row spread" }, el("h2", {}, "Линейная алгебра и аналитическая геометрия"),
       row(link("Конспекты", "#notes/linear"), link("Тренировка", "#train/linear/all/practice")))];
@@ -195,7 +196,8 @@ function curriculumGroup(group, solved) {
           el("strong", {}, topic.title), el("span", {}, topic.description)),
         el("div", { class: "lesson-actions" },
           read ? el("span", { class: "read-mark", role: "img", "aria-label": "Прочитано", title: "Прочитано" }, "✓") : null,
-          link(done ? "Задачи · " + done + "/" + questions.length : "Задачи", "#train/mat/" + topic.id + "/practice")));
+          link(done ? "Тест · " + done + "/" + questions.length : "Тест", "#train/mat/" + topic.id + "/practice"),
+          link("Из PDF · " + (sourceExercises[topic.id]?.length ?? 0), "#study/" + topic.id + "/source")));
     })));
 }
 
@@ -212,10 +214,15 @@ function articleBody(topic) {
   const body = [];
   for (const paragraph of chapters[topic.id].trim().split(/\n\s*\n/)) {
     if (paragraph.startsWith("## ")) {
-      const title = paragraph.slice(3);
+      const [title, pages] = paragraph.slice(3).split(" | ");
       const id = "part-" + (sections.length + 1);
       sections.push({ title, id });
-      body.push(el("h2", { id, tabindex: "-1" }, title));
+      body.push(el("h2", { id, tabindex: "-1" }, title,
+        pages ? el("span", { class: "chapter-page-ref" }, "PDF · с. " + pages) : null));
+    } else if (paragraph.startsWith("@@ ")) {
+      const [label, ...lines] = paragraph.slice(3).split("\n");
+      body.push(el("div", { class: "theory-block" },
+        el("strong", {}, label), el("p", {}, lines.join(" "))));
     } else if (paragraph.startsWith("@figure ")) {
       const name = paragraph.slice(8);
       if (name === "riemann" || name === "polar") {
@@ -264,12 +271,16 @@ function notesView(subjectId, topicId) {
       heading(topic.title, topic.number ? topic.description : topic.subject.short + " · " + topic.reference),
       topic.source ? el("p", { class: "source-note" },
         "По конспекту № " + topic.number + " «" + topic.source + "» · " + topic.pages + " стр.") : null,
+      topic.number ? el("nav", { class: "row heading", "aria-label": "Упражнения к главе" },
+        link("Задачи из PDF · " + sourceExercises[topic.id].length, "#study/" + topic.id + "/source"),
+        link("Устные вопросы · " + courseRecall[topic.id].length, "#study/" + topic.id + "/recall")) : null,
       articleBody(topic),
       topic.id === "limits" ? el("p", { class: "source-note" },
         "Дополнительная тема курса ", el("a", { href: "#notes/mat/sequence" }, "«Числовые последовательности»")) : null,
       el("div", { class: "row chapter-actions" },
         link("Проверить теорию", "#train/" + topic.subject.id + "/" + topic.id + "/theory", "primary"),
-        link("Решить задачи", "#train/" + topic.subject.id + "/" + topic.id + "/practice"), mark),
+        link("Решить задачи", "#train/" + topic.subject.id + "/" + topic.id + "/practice"),
+        mark),
       topic.number ? el("nav", { class: "chapter-neighbors row spread", "aria-label": "Соседние главы" },
         previous ? link("← " + previous.title, "#notes/mat/" + previous.id) : el("span"),
         next ? link(next.title + " →", "#notes/mat/" + next.id) : null) : null)];
@@ -329,10 +340,17 @@ function trainView(subjectId, topicId, kind, level) {
     limit: topicBank.has(topicId) ? "all" : "10"
   };
   const form = el("div", { class: "panel config" });
+  const pdfTraining = link("Задачи из PDF", "#study/all/source");
+  const oralTraining = link("Устные вопросы", "#study/all/recall");
   function update(focusName) {
     const topics = config.topic === "sequence" && config.subject !== "linear"
       ? [...topicList(config.subject), topicBank.get("sequence")] : topicList(config.subject);
     if (!topics.some(topic => topic.id === config.topic)) config.topic = "all";
+    const studyTopic = courseOrder.includes(config.topic) ? config.topic : "all";
+    pdfTraining.href = "#study/" + studyTopic + "/source";
+    oralTraining.href = "#study/" + studyTopic + "/recall";
+    pdfTraining.textContent = "Задачи из PDF · " + (sourceExercises[studyTopic]?.length ?? studyCount("source"));
+    oralTraining.textContent = "Устные вопросы · " + (courseRecall[studyTopic]?.length ?? studyCount("recall"));
     const pool = topics.filter(topic => config.topic === "all" || config.topic === topic.id)
       .flatMap(topic => topic.questions[config.kind])
       .filter(question => config.kind === "theory" || config.level === "all" || question.level === config.level);
@@ -379,7 +397,8 @@ function trainView(subjectId, topicId, kind, level) {
     form.querySelector("[data-return-focus]")?.focus();
   }
   update();
-  return [heading("Тренировка", "Выбери тему, сложность задач и способ проверки."), form];
+  return [heading("Тест с вариантами ответа"),
+    el("nav", { class: "row heading", "aria-label": "Формат тренировки" }, pdfTraining, oralTraining), form];
 }
 
 function completedCount(attempt) {
@@ -535,6 +554,7 @@ function progressView() {
   const courseKeys = course.flatMap(topic => [...topic.questions.theory, ...topic.questions.practice].map(question => question.key));
   const courseDone = courseKeys.filter(key => solved.has(key)).length;
   const stats = [[courseRead + " / " + course.length, "Главы по матанализу"], [courseDone + " / " + courseKeys.length, "Задания по матанализу решены"],
+    [state.studyDone.length + " / " + (studyCount("source") + studyCount("recall")), "Самостоятельные задания"],
     [state.history.length, "Завершённые тесты"]];
   const bySubject = subjects.map(subject => {
     const topics = topicList(subject.id);
@@ -561,9 +581,9 @@ function progressView() {
 
 function render(focusId) {
   const [page = "home", a, b, c, d] = (location.hash.slice(1) || "home").split("/");
-  const views = { home, notes: notesView, train: trainView, quiz: quizView, result: resultView, progress: progressView };
+  const views = { home, notes: notesView, train: trainView, study: studyView, quiz: quizView, result: resultView, progress: progressView };
   const view = Object.hasOwn(views, page) ? views[page] : home;
-  const section = ["quiz", "result"].includes(page) ? "train" : page;
+  const section = ["quiz", "result", "study"].includes(page) ? "train" : page;
   document.querySelectorAll("[data-nav]").forEach(anchor => {
     if (anchor.dataset.nav === section) anchor.setAttribute("aria-current", "page");
     else anchor.removeAttribute("aria-current");

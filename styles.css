@@ -17,7 +17,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); line-height: 1.53; }
-button, select { font: inherit; }
+button, select, input { font: inherit; }
 a { color: inherit; }
 button, a, select { touch-action: manipulation; }
 button { cursor: pointer; }
@@ -36,7 +36,7 @@ main { min-height: 71vh; padding: 36px 0 52px; }
 main:focus { outline: none; }
 h1, h2, h3, p, figure { margin: 0; }
 h1, h2, h3 { line-height: 1.12; letter-spacing: -.045em; }
-h1 { font-size: clamp(2.15rem, 5vw, 4rem); }
+h1 { font-size: clamp(2.15rem, 5vw, 4rem); overflow-wrap: anywhere; hyphens: auto; }
 h2 { font-size: clamp(1.55rem, 3.3vw, 2.45rem); }
 h3 { font-size: 1.24rem; }
 p + p { margin-top: 12px; }
@@ -127,6 +127,9 @@ input[type="radio"] { flex-shrink: 0; margin-top: .36rem; }
 .chapter-prose { min-width: 0; max-width: 750px; font-size: 1rem; line-height: 1.78; overflow-wrap: anywhere; }
 .chapter-prose h2 { margin: 29px 0 12px; scroll-margin-top: 24px; font-size: clamp(1.48rem, 3vw, 1.98rem); }
 .chapter-prose h2:first-child { margin-top: 2px; }
+.chapter-page-ref { display: block; color: var(--muted); font-size: .79rem; font-weight: 640; letter-spacing: 0; margin-top: 6px; }
+.theory-block { margin: 11px 0; border-left: 3px solid #8a9fda; border-radius: 0 9px 9px 0; padding: 9px 12px; background: #f0f4fb; }
+.theory-block > strong { color: var(--accent-dark); font-size: .96rem; }
 .chapter-prose p + p { margin-top: 14px; }
 .chapter-prose p > .katex { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; padding-block: 2px; }
 .display-formula { max-width: 100%; overflow-x: auto; margin: 9px 0; background: #f0f4fb; border-radius: 10px; }
@@ -173,6 +176,17 @@ details { border: 1px solid var(--line); background: white; border-radius: 12px;
 summary { cursor: pointer; font-weight: 690; }
 details > div { margin-top: 10px; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.stats:has(.stat:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.study-stack { display: grid; gap: 14px; max-width: 860px; }
+.study-task { display: grid; gap: 10px; }
+.study-task[hidden] { display: none; }
+.study-task h2 { font-size: clamp(1.13rem, 3.2vw, 1.53rem); line-height: 1.45; overflow-wrap: anywhere; }
+.study-task h2, .study-task .recall-answer { overflow-x: auto; }
+.study-task summary { color: var(--accent-dark); }
+.study-task li + li { margin-top: 6px; }
+.study-search { width: min(100%, 400px); margin-bottom: 12px; }
+.study-search input { min-height: 44px; padding: 8px 12px; border: 1px solid #aebfe0; border-radius: 9px; color: var(--ink); }
+.solution-graph { width: 100%; height: auto; display: block; border-radius: 10px; margin-block: 12px; }
 .stat { background: #e7edff; }
 .stat:nth-child(2) { background: #e8f4ec; }
 .stat:nth-child(3) { background: #fff2dd; }
@@ -199,6 +213,7 @@ details > div { margin-top: 10px; }
   .hero-stats > span { display: grid; gap: 4px; align-content: start; font-size: .79rem; padding: 9px 7px; }
   .hero-stats strong { font-size: 1.18rem; }
   .stats { gap: 6px; }
+  .stats:has(.stat:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat { padding: 10px 8px; font-size: .8rem; }
   .chapter-layout { grid-template-columns: minmax(0, 1fr); padding-top: 15px; }
   .chapter-contents { position: static; }
@@ -207,6 +222,7 @@ details > div { margin-top: 10px; }
 }
 
 @media (max-width: 440px) {
+  main[data-page="study"] > .heading h1 { font-size: clamp(1.8rem, 7.6vw, 2.15rem); }
   .chapter-page h1 { font-size: clamp(1.63rem, 7.5vw, 2.15rem); }
   .group-heading { padding-inline: 10px; }
   .course-row { grid-template-columns: 29px minmax(0, 1fr); gap: 1px 9px; padding: 9px 10px; }
