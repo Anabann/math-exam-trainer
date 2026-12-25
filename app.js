@@ -1,13 +1,13 @@
 "use strict";
 
 const subjects = [
-  { id: "mat", title: "Математический анализ", date: "29 декабря 2026", short: "Матанализ", raw: mathTopics },
-  { id: "linear", title: "Линейная алгебра и аналитическая геометрия", date: "7 января 2027", short: "Линал и геометрия", raw: linearTopics }
+  { id: "mat", title: "Математический анализ", short: "Матанализ", raw: mathTopics },
+  { id: "linear", title: "Линейная алгебра и аналитическая геометрия", short: "Линал и геометрия", raw: linearTopics }
 ];
 const activity = { theory: "Теория", practice: "Задачи" };
 const modes = { now: "Проверять по одному", end: "Проверять в конце" };
 const levels = { easy: "Базовый", medium: "Средний", exam: "Экзаменационный" };
-const chapters = { ...mathChapters, ...linearChapters };
+const chapters = { sequence: mathChapters.sequence, ...linearChapters, ...courseChapters };
 const extraPractice = { ...practiceMat, ...practiceLinear };
 const figures = {
   shifts: [1010, 465, "Графики двух парабол с отмеченными вершинами (0, 0) и (2, −3).",
@@ -28,7 +28,7 @@ const figures = {
     "Сравни сечения. У однополостного гиперболоида есть сечение на любой высоте, у двуполостного между двумя полостями остаётся промежуток. У конуса самая узкая часть стягивается в вершину."]
 };
 const questionBank = new Map();
-const allTopics = subjects.flatMap(subject => subject.raw.map(raw => {
+const legacyTopics = subjects.flatMap(subject => subject.raw.map(raw => {
   const [id, title, reference, theory, practice] = raw;
   const topic = { id, subject, title, reference };
   topic.questions = { theory, practice };
@@ -54,7 +54,40 @@ const allTopics = subjects.flatMap(subject => subject.raw.map(raw => {
   }
   return topic;
 }));
-const topicBank = new Map(allTopics.map(topic => [topic.id, topic]));
+const topicBank = new Map(legacyTopics.map(topic => [topic.id, topic]));
+const course = courseOrder.map((id, index) => {
+  const [title, source, description, pages] = courseTopics[id];
+  const topic = topicBank.get(id) ?? { id, subject: subjects[0], questions: { theory: [], practice: [] } };
+  Object.assign(topic, { title, source, description, pages, number: index + 1, reference: "Конспект " + (index + 1) });
+  topicBank.set(id, topic);
+  for (const [questionIndex, item] of courseQuestions[id].entries()) {
+    const [type, prompt, ...body] = item.split("\n").map(line => line.trim());
+    const key = id + "-course-" + (questionIndex + 1);
+    const question = { key, topic, prompt, answers: body.slice(0, 4) };
+    if (type === "theory") {
+      question.explanation = body[4];
+      topic.questions.theory.push(question);
+    } else {
+      question.level = type;
+      question.steps = body.slice(4);
+      topic.questions.practice.push(question);
+    }
+    questionBank.set(key, question);
+  }
+  return topic;
+});
+for (const [topicId, keys] of Object.entries(courseQuestionMoves)) {
+  const target = topicBank.get(topicId);
+  for (const key of keys) {
+    const question = questionBank.get(key);
+    const kind = question.level ? "practice" : "theory";
+    const source = question.topic.questions[kind];
+    source.splice(source.indexOf(question), 1);
+    target.questions[kind].push(question);
+    question.topic = target;
+  }
+}
+const linearCourse = legacyTopics.filter(topic => topic.subject.id === "linear");
 const main = document.querySelector("main");
 const storageStatus = document.querySelector("#storage-status");
 const storageKey = "vector.math-exam-trainer.v1";
@@ -106,86 +139,10 @@ const plural = (number, forms) => {
   return forms[2];
 };
 
-function paintPlot(canvas) {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const width = canvas.width;
-  const height = canvas.height;
-  const gradient = ctx.createLinearGradient(0, 0, width, height);
-  gradient.addColorStop(0, "#773af1");
-  gradient.addColorStop(1, "#3d21a6");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
-  const horizontal = 248;
-  const vertical = 292;
-  ctx.strokeStyle = "#f3ddff2f";
-  ctx.lineWidth = 1;
-  for (let x = vertical % 28; x < width; x += 28) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
-  }
-  for (let y = horizontal % 28; y < height; y += 28) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = "#f7e3ff9c";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(28, horizontal);
-  ctx.lineTo(574, horizontal);
-  ctx.moveTo(vertical, height - 23);
-  ctx.lineTo(vertical, 24);
-  ctx.stroke();
-  ctx.fillStyle = "#eee4ff";
-  ctx.font = "italic 20px Georgia";
-  ctx.fillText("x", 581, horizontal + 6);
-  ctx.fillText("y", vertical + 8, 34);
-
-  ctx.fillStyle = "#bba5ff3e";
-  ctx.strokeStyle = "#cdb9ffb0";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(315, 202, 180, 90, -0.5, 0, 2 * Math.PI);
-  ctx.fill();
-  ctx.stroke();
-
-  const parabola = x => 325 - 0.0042 * (x - 293) ** 2;
-  const wave = x => 211 - 44 * Math.sin((x - 290) / 55);
-  for (const [curve, color, start, end] of [[parabola, "#edff85", 32, 554], [wave, "#ffb8a1", 47, 547]]) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(start, curve(start));
-    for (let x = start + 2; x <= end; x += 2) ctx.lineTo(x, curve(x));
-    ctx.stroke();
-  }
-  for (const [x, y, color] of [
-    [158, parabola(158), "#edff85"], [293, parabola(293), "#edff85"], [428, parabola(428), "#edff85"],
-    [466, wave(466), "#ffb8a1"]
-  ]) {
-    ctx.beginPath();
-    ctx.arc(x, y, 7, 0, 2 * Math.PI);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.strokeStyle = "#5932ce";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
-  ctx.fillStyle = "#fff0a8";
-  ctx.font = "italic 48px Georgia";
-  ctx.fillText("∫", 92, 113);
-  ctx.fillStyle = "#ffd1bc";
-  ctx.font = "italic 46px Georgia";
-  ctx.fillText("λ", 486, 105);
-}
-
 function topicList(subjectId) {
-  return allTopics.filter(topic => subjectId === "all" || topic.subject.id === subjectId);
+  if (subjectId === "mat") return course;
+  if (subjectId === "linear") return linearCourse;
+  return [...course, ...linearCourse];
 }
 
 function solvedKeys() {
@@ -194,43 +151,56 @@ function solvedKeys() {
 }
 
 function home() {
-  const plot = el("canvas", { class: "plot", width: 605, height: 414, "aria-hidden": "true" });
-  paintPlot(plot);
+  const plot = plotCanvas("Площадь под графиком y = x² от 0 до 1");
+  drawCoursePlot(plot, { fill: true });
   const solved = solvedKeys();
-  const practiceCount = allTopics.reduce((total, topic) => total + topic.questions.practice.length, 0);
+  const practiceCount = course.reduce((total, topic) => total + topic.questions.practice.length, 0);
+  const read = course.filter(topic => state.read.includes(topic.id)).length;
+  const next = course.find(topic => !state.read.includes(topic.id));
+  const nextLink = next ? "#notes/mat/" + next.id : "#notes/mat";
   const hero = el("section", { class: "hero" },
     el("div", { class: "hero-body" },
-      el("h1", {}, "Математика ", el("em", {}, "к экзамену")),
-      el("p", {}, "Матанализ, линейная алгебра и аналитическая геометрия. Тренируйся на задачах по уровням и сверяй каждый шаг решения."),
-      row(link(state.active ? "Продолжить тест ↗" : "Начать тренировку ↗", state.active ? "#quiz" : "#train/all/all/practice", "primary"),
-        link("Открыть конспекты", "#notes"))),
-    el("div", { class: "hero-art", "aria-hidden": "true" }, plot),
+      el("p", { class: "eyebrow" }, "Первый семестр"),
+      el("h1", {}, "Математический ", el("em", {}, "анализ")),
+      el("p", { class: "hero-summary" }, "От функций и пределов до интегралов и их приложений. Теория по вашим конспектам и задачи с разбором."),
+      row(link(read > 0 && next ? "Продолжить курс →" : next ? "Открыть первую главу →" : "К конспектам →", nextLink, "primary"),
+        link(state.active ? "Продолжить тест" : "Решать задачи", state.active ? "#quiz" : "#train/mat/all/practice"))),
+    el("figure", { class: "hero-art" }, plot,
+      el("figcaption", {}, el("span", {}, "Площадь под графиком"), el("span", {}, String.raw`$\int_0^1 x^2\,dx=\frac13$`))),
     el("div", { class: "hero-stats" },
-      el("span", {}, el("strong", {}, String(allTopics.length)), " тем"),
+      el("span", {}, el("strong", {}, String(course.length)), " глав семестра"),
       el("span", {}, el("strong", {}, String(practiceCount)), " задач с разбором"),
-      el("span", {}, el("strong", {}, "3"), " уровня сложности")));
-  const cards = subjects.map(subject => {
-    const topics = topicList(subject.id);
-    const questions = topics.flatMap(topic => [...topic.questions.theory, ...topic.questions.practice]);
-    const count = questions.filter(question => solved.has(question.key)).length;
-    return el("article", { class: "panel subject " + subject.id },
-      el("span", { class: "subject-symbol", "aria-hidden": "true" }, subject.id === "mat" ? "∫" : "λ"),
-      el("div", {}, el("span", { class: "pill" }, subject.date)),
-      el("h3", {}, subject.title),
-      el("p", { class: "meta" }, topics.length + " тем · " + questions.length + " заданий"),
-      progressBar(count, questions.length, "Решено верно по предмету " + subject.short),
-      el("p", { class: "meta" }, "Решено верно " + count + " из " + questions.length),
-      row(link("Теория", "#train/" + subject.id + "/all/theory"),
-        link("Задачи", "#train/" + subject.id + "/all/practice"),
-        link("Конспекты", "#notes/" + subject.id)));
-  });
-  return [hero, el("section", { class: "section" },
-    el("div", { class: "heading row spread" }, el("h2", {}, "Предметы"),
-      link("Задачи экзаменационного уровня ↗", "#train/all/all/practice/exam", "exam-link")), el("div", { class: "grid cols" }, ...cards))];
+      el("span", {}, el("strong", {}, read + "/" + course.length), " прочитано")));
+  return [hero,
+    el("section", { class: "section course-section" },
+      el("div", { class: "heading row spread" }, el("h2", {}, "Программа семестра"),
+        link("Экзаменационные задачи →", "#train/mat/all/practice/exam", "exam-link")),
+      ...courseGroups.map(group => curriculumGroup(group, solved))),
+    el("aside", { class: "other-subject row spread" }, el("h2", {}, "Линейная алгебра и аналитическая геометрия"),
+      row(link("Конспекты", "#notes/linear"), link("Тренировка", "#train/linear/all/practice")))];
+}
+
+function curriculumGroup(group, solved) {
+  const topics = group.ids.map(id => topicBank.get(id));
+  return el("section", { class: "course-group" },
+    el("header", { class: "group-heading" }, el("span", { class: "group-symbol", "aria-hidden": "true" }, group.symbol),
+      el("h3", {}, group.title)),
+    el("ol", { class: "course-list", start: topics[0].number }, ...topics.map(topic => {
+      const read = state.read.includes(topic.id);
+      const questions = topic.questions.practice;
+      const done = questions.filter(question => solved.has(question.key)).length;
+      return el("li", { class: "course-row" },
+        el("span", { class: "chapter-number", "aria-label": "Глава " + topic.number }, String(topic.number).padStart(2, "0")),
+        el("a", { class: "lesson-link", href: "#notes/mat/" + topic.id },
+          el("strong", {}, topic.title), el("span", {}, topic.description)),
+        el("div", { class: "lesson-actions" },
+          read ? el("span", { class: "read-mark", role: "img", "aria-label": "Прочитано", title: "Прочитано" }, "✓") : null,
+          link(done ? "Задачи · " + done + "/" + questions.length : "Задачи", "#train/mat/" + topic.id + "/practice")));
+    })));
 }
 
 function selectField(text, selected, options, onChange) {
-  const select = el("select", { onchange: event => onChange(event.target.value) },
+  const select = el("select", { "aria-label": text, onchange: event => onChange(event.target.value) },
     ...options.map(([value, label]) => el("option", { value, selected: selected === value }, label)));
   return el("label", { class: "field" }, text, select);
 }
@@ -248,6 +218,10 @@ function articleBody(topic) {
       body.push(el("h2", { id, tabindex: "-1" }, title));
     } else if (paragraph.startsWith("@figure ")) {
       const name = paragraph.slice(8);
+      if (name === "riemann" || name === "polar") {
+        body.push(name === "riemann" ? riemannFigure() : polarFigure());
+        continue;
+      }
       const [width, height, alt, caption] = figures[name];
       const src = "figures/" + name + ".png";
       body.push(el("figure", { class: "chapter-figure" },
@@ -273,6 +247,8 @@ function articleBody(topic) {
 function notesView(subjectId, topicId) {
   const topic = topicBank.get(topicId);
   if (topic) {
+    const previous = course[topic.number - 2];
+    const next = course[topic.number];
     const hasRead = state.read.includes(topic.id);
     const mark = button(hasRead ? "✓ Прочитано" : "Отметить прочитанным", event => {
       if (!state.read.includes(topic.id)) {
@@ -283,22 +259,37 @@ function notesView(subjectId, topicId) {
       event.currentTarget.disabled = true;
     }, "", { disabled: hasRead });
     return [el("section", { class: "chapter-page" },
-      el("div", { class: "heading" }, link("← К темам", "#notes/" + topic.subject.id)),
-      heading(topic.title, topic.subject.short + " · " + topic.reference),
+      el("div", { class: "chapter-breadcrumb row" }, link("← К конспектам", "#notes/" + topic.subject.id),
+        topic.number ? el("span", { class: "eyebrow" }, "Глава " + topic.number + " из " + course.length) : null),
+      heading(topic.title, topic.number ? topic.description : topic.subject.short + " · " + topic.reference),
+      topic.source ? el("p", { class: "source-note" },
+        "По конспекту № " + topic.number + " «" + topic.source + "» · " + topic.pages + " стр.") : null,
       articleBody(topic),
+      topic.id === "limits" ? el("p", { class: "source-note" },
+        "Дополнительная тема курса ", el("a", { href: "#notes/mat/sequence" }, "«Числовые последовательности»")) : null,
       el("div", { class: "row chapter-actions" },
         link("Проверить теорию", "#train/" + topic.subject.id + "/" + topic.id + "/theory", "primary"),
-        link("Решить задачи", "#train/" + topic.subject.id + "/" + topic.id + "/practice"), mark))];
+        link("Решить задачи", "#train/" + topic.subject.id + "/" + topic.id + "/practice"), mark),
+      topic.number ? el("nav", { class: "chapter-neighbors row spread", "aria-label": "Соседние главы" },
+        previous ? link("← " + previous.title, "#notes/mat/" + previous.id) : el("span"),
+        next ? link(next.title + " →", "#notes/mat/" + next.id) : null) : null)];
   }
-  const subject = subjects.some(entry => entry.id === subjectId) ? subjectId : "all";
-  const cards = topicList(subject).map(entry =>
+  const subject = subjectId === "linear" ? "linear" : "mat";
+  const subjectsNav = el("nav", { class: "row heading", "aria-label": "Конспекты по предметам" },
+    ...subjects.map(entry => el("a", { class: "btn" + (entry.id === subject ? " primary" : ""),
+      href: "#notes/" + entry.id, "aria-current": entry.id === subject ? "page" : null }, entry.short)));
+  if (subject === "mat") {
+    const solved = solvedKeys();
+    return [heading("Конспекты по матанализу", "14 глав в порядке семестра."), subjectsNav,
+      el("div", { class: "course-section" }, ...courseGroups.map(group => curriculumGroup(group, solved)))];
+  }
+  const cards = linearCourse.map(entry =>
     el("article", { class: "panel topic-card " + entry.subject.id },
       el("span", { class: "meta" }, entry.reference),
       el("h3", {}, entry.title),
       row(link("Читать", "#notes/" + entry.subject.id + "/" + entry.id),
         state.read.includes(entry.id) ? el("span", { class: "pill mint" }, "Прочитано") : null)));
-  return [heading("Конспекты", "Главы по экзаменационным темам с доказательствами, рисунками и разобранными примерами."),
-    el("div", { class: "row heading" }, selectField("Предмет", subject, subjectOptions, value => { location.hash = "#notes/" + value; })),
+  return [heading("Линейная алгебра и аналитическая геометрия"), subjectsNav,
     el("div", { class: "grid topics" }, ...cards)];
 }
 
@@ -315,6 +306,7 @@ function newAttempt(keys, config) {
   const order = shuffle(keys);
   state.active = {
     ...config,
+    syllabus: 2,
     id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
     questions: order,
     choices: Object.fromEntries(order.map(key => [key, shuffle([0, 1, 2, 3])])),
@@ -329,7 +321,7 @@ function newAttempt(keys, config) {
 
 function trainView(subjectId, topicId, kind, level) {
   const config = {
-    subject: subjects.some(subject => subject.id === subjectId) ? subjectId : "all",
+    subject: subjectOptions.some(([id]) => id === subjectId) ? subjectId : "mat",
     topic: topicBank.has(topicId) ? topicId : "all",
     kind: Object.hasOwn(activity, kind) ? kind : "theory",
     mode: state.mode,
@@ -338,7 +330,8 @@ function trainView(subjectId, topicId, kind, level) {
   };
   const form = el("div", { class: "panel config" });
   function update(focusName) {
-    const topics = topicList(config.subject);
+    const topics = config.topic === "sequence" && config.subject !== "linear"
+      ? [...topicList(config.subject), topicBank.get("sequence")] : topicList(config.subject);
     if (!topics.some(topic => topic.id === config.topic)) config.topic = "all";
     const pool = topics.filter(topic => config.topic === "all" || config.topic === topic.id)
       .flatMap(topic => topic.questions[config.kind])
@@ -374,13 +367,14 @@ function trainView(subjectId, topicId, kind, level) {
     const start = button(state.active ? "Начать вместо текущего" : "Начать тест", () => {
       const chosen = shuffle(keys).slice(0, config.limit === "all" ? keys.length : Number(config.limit));
       newAttempt(chosen, { subject: config.subject, topic: config.topic, kind: config.kind, mode: config.mode, level: config.level });
-    }, "primary");
+    }, "primary", { disabled: keys.length === 0 });
     form.replaceChildren(fields,
       el("fieldset", {}, el("legend", {}, "Проверка ответов"),
         el("div", { class: "grid cols" },
           checkMode("now", "Проверка и объяснение после каждого задания."),
           checkMode("end", "До сдачи можно возвращаться и менять ответы."))),
-      row(start, state.active ? link("Продолжить текущий тест", "#quiz") : null),
+      row(start, el("span", { class: "meta", role: "status" }, keys.length ? "Доступно заданий: " + keys.length : "Для этих настроек заданий нет."),
+        state.active ? link("Продолжить текущий тест", "#quiz") : null),
       state.active ? el("p", { class: "meta" }, "Новый тест заменит незавершённый. Результаты завершённых тестов сохранятся.") : null);
     form.querySelector("[data-return-focus]")?.focus();
   }
@@ -395,8 +389,8 @@ function completedCount(attempt) {
 
 function finish(attempt) {
   if (completedCount(attempt) !== attempt.questions.length) return;
-  const { id, questions, answers, subject, topic, kind, mode, level } = attempt;
-  state.history.unshift({ id, questions, answers, subject, topic, kind, mode, level, date: new Date().toISOString() });
+  const { id, questions, answers, subject, topic, kind, mode, level, syllabus } = attempt;
+  state.history.unshift({ id, questions, answers, subject, topic, kind, mode, level, syllabus, date: new Date().toISOString() });
   state.active = null;
   save();
   location.hash = "#result/" + id;
@@ -493,6 +487,10 @@ function quizView() {
 }
 
 function attemptTitle(attempt) {
+  if (!attempt.syllabus && attempt.subject === "mat") {
+    const legacy = mathTopics.find(([id]) => id === attempt.topic);
+    if (legacy) return legacy[1];
+  }
   return topicBank.get(attempt.topic)?.title
     ?? subjects.find(subject => subject.id === attempt.subject)?.short
     ?? "Оба предмета";
@@ -533,8 +531,11 @@ function resultView(id) {
 
 function progressView() {
   const solved = solvedKeys();
-  const stats = [[state.history.length, "Завершённые тесты"], [solved.size + " / " + questionBank.size, "Задания, решённые верно"],
-    [state.read.length + " / " + allTopics.length, "Прочитанные темы"]];
+  const courseRead = course.filter(topic => state.read.includes(topic.id)).length;
+  const courseKeys = course.flatMap(topic => [...topic.questions.theory, ...topic.questions.practice].map(question => question.key));
+  const courseDone = courseKeys.filter(key => solved.has(key)).length;
+  const stats = [[courseRead + " / " + course.length, "Главы по матанализу"], [courseDone + " / " + courseKeys.length, "Задания по матанализу решены"],
+    [state.history.length, "Завершённые тесты"]];
   const bySubject = subjects.map(subject => {
     const topics = topicList(subject.id);
     const keys = topics.flatMap(topic => [...topic.questions.theory, ...topic.questions.practice].map(question => question.key));
